@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (build, tests, vulnerabilities)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: backend/global.json
+
+      - name: Restore (locked mode)
+        run: dotnet restore DeskHub.slnx --locked-mode
+
+      - name: Build
+        run: dotnet build DeskHub.slnx --no-restore --configuration Release
+
+      # The integration tests start SQL Server 2025 with Testcontainers on the runner's Docker.
+      - name: Test
+        run: dotnet test --solution DeskHub.slnx --no-build --configuration Release
+
+      - name: Check vulnerable packages
+        run: |
+          dotnet list DeskHub.slnx package --vulnerable --include-transitive | tee vulnerable.txt
+          if grep -q "has the following vulnerable packages" vulnerable.txt; then
+            echo "::error::Vulnerable NuGet packages found"
+            exit 1
+          fi
