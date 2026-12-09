@@ -1,0 +1,46 @@
+###############
+# .NET
+###############
+bin/
+obj/
+*.user
+*.suo
+.vs/
+[Dd]ebug/
+[Rr]elease/
+artifacts/
+TestResults/
+*.log
+
+# Rider / VS Code
+.idea/
+.vscode/
+!.vscode/extensions.json
+
+###############
+# Angular / Node
+###############
+node_modules/
+frontend/dist/
+frontend/.angular/
+frontend/coverage/
+npm-debug.log*
+
+###############
+# Secretos y config local
+###############
+appsettings.Development.json
+appsettings.Local.json
+*.pfx
+.env
+
+###############
+# Docker / DB
+###############
+mssqldata/
+
+###############
+# OS
+###############
+Thumbs.db
+.DS_Store
