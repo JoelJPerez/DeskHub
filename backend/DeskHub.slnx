@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DeskHub.Api/DeskHub.Api.csproj" />
+    <Project Path="src/DeskHub.Application/DeskHub.Application.csproj" />
+    <Project Path="src/DeskHub.Domain/DeskHub.Domain.csproj" />
+    <Project Path="src/DeskHub.Infrastructure/DeskHub.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DeskHub.Api.IntegrationTests/DeskHub.Api.IntegrationTests.csproj" />
+    <Project Path="tests/DeskHub.Application.UnitTests/DeskHub.Application.UnitTests.csproj" />
+    <Project Path="tests/DeskHub.ArchitectureTests/DeskHub.ArchitectureTests.csproj" />
+    <Project Path="tests/DeskHub.Domain.UnitTests/DeskHub.Domain.UnitTests.csproj" />
+  </Folder>
+</Solution>

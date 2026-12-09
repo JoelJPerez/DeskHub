@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\DeskHub.Application\DeskHub.Application.csproj" />
+    <ProjectReference Include="..\..\src\DeskHub.Infrastructure\DeskHub.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>
