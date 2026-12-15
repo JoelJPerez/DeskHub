@@ -43,7 +43,7 @@ public sealed class TicketTests
     [Fact]
     public void Create_EntraComoNuevoConPrioridadNormalYVencimientosDeSla()
     {
-        var ticket = Ticket.Create(" No puedo entrar ", "Me sale error 500", Guid.NewGuid(), teamId: null, SlaPolicy.CreateDefault(), Now);
+        var ticket = Ticket.Create(" No puedo entrar ", "Me sale error 500", Guid.NewGuid(), teamId: null, SlaPolicy.CreateDefault(), actorId: null, Now);
 
         ticket.Subject.Should().Be("No puedo entrar");
         ticket.Status.Should().Be(TicketStatus.New);
@@ -57,8 +57,8 @@ public sealed class TicketTests
     {
         var ticket = NuevoTicket();
 
-        ticket.ChangeStatus(TicketStatus.Resolved, Now.AddHours(1));
-        ticket.ChangeStatus(TicketStatus.Closed, Now.AddHours(2));
+        ticket.ChangeStatus(TicketStatus.Resolved, null, Now.AddHours(1));
+        ticket.ChangeStatus(TicketStatus.Closed, null, Now.AddHours(2));
 
         ticket.ResolvedAt.Should().Be(Now.AddHours(1));
         ticket.ClosedAt.Should().Be(Now.AddHours(2));
@@ -68,9 +68,9 @@ public sealed class TicketTests
     public void ChangeStatus_Reapertura_LimpiaLaFechaDeResolucion()
     {
         var ticket = NuevoTicket();
-        ticket.ChangeStatus(TicketStatus.Resolved, Now);
+        ticket.ChangeStatus(TicketStatus.Resolved, null, Now);
 
-        ticket.ChangeStatus(TicketStatus.Open, Now.AddHours(1));
+        ticket.ChangeStatus(TicketStatus.Open, null, Now.AddHours(1));
 
         ticket.ResolvedAt.Should().BeNull();
     }
@@ -79,10 +79,10 @@ public sealed class TicketTests
     public void ChangeStatus_DesdeCerrado_LanzaConMensajeEnEspanol()
     {
         var ticket = NuevoTicket();
-        ticket.ChangeStatus(TicketStatus.Resolved, Now);
-        ticket.ChangeStatus(TicketStatus.Closed, Now);
+        ticket.ChangeStatus(TicketStatus.Resolved, null, Now);
+        ticket.ChangeStatus(TicketStatus.Closed, null, Now);
 
-        FluentActions.Invoking(() => ticket.ChangeStatus(TicketStatus.Open, Now))
+        FluentActions.Invoking(() => ticket.ChangeStatus(TicketStatus.Open, null, Now))
             .Should().Throw<DomainException>()
             .WithMessage("No se puede pasar un ticket de 'Cerrado' a 'Abierto'.");
     }
@@ -98,5 +98,5 @@ public sealed class TicketTests
     }
 
     private static Ticket NuevoTicket() =>
-        Ticket.Create("Asunto", "Descripción", Guid.NewGuid(), teamId: null, SlaPolicy.CreateDefault(), Now);
+        Ticket.Create("Asunto", "Descripción", Guid.NewGuid(), teamId: null, SlaPolicy.CreateDefault(), actorId: null, Now);
 }

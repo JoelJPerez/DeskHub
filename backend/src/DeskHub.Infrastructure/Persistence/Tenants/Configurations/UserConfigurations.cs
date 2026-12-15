@@ -15,6 +15,9 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         b.Property(u => u.FullName).HasMaxLength(User.FullNameMaxLength).IsRequired();
         b.Property(u => u.PasswordHash).HasMaxLength(500).IsRequired();
         b.Property(u => u.Role).HasConversion<string>().HasMaxLength(20);
+
+        // Un único Owner por tenant: el motor lo garantiza aunque dos requests compitan.
+        b.HasIndex(u => u.Role).IsUnique().HasFilter("[Role] = N'Owner'").HasDatabaseName("IX_Users_SingleOwner");
         b.Ignore(u => u.IsAgent);
     }
 }

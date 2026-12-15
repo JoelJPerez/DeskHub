@@ -23,6 +23,21 @@ public sealed class TenantSettings : Entity
     /// <summary>Zona horaria IANA para mostrar fechas.</summary>
     public string TimeZone { get; private set; } = null!;
 
+    public const int DisplayNameMaxLength = 100;
+    public const int TimeZoneMaxLength = 64;
+    public const int MaxAutoCloseDays = 90;
+
+    public void Update(string displayName, bool allowCustomerSignup, Guid? defaultTeamId, int autoCloseResolvedAfterDays, string timeZone)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
+        ArgumentException.ThrowIfNullOrWhiteSpace(timeZone);
+        DisplayName = displayName.Trim();
+        AllowCustomerSignup = allowCustomerSignup;
+        DefaultTeamId = defaultTeamId;
+        AutoCloseResolvedAfterDays = autoCloseResolvedAfterDays;
+        TimeZone = timeZone.Trim();
+    }
+
     public static TenantSettings CreateDefault(string displayName, Guid defaultTeamId) =>
         new()
         {

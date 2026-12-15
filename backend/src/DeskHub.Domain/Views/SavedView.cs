@@ -28,4 +28,13 @@ public sealed class SavedView : Entity
 
     public static SavedView CreateShared(string name, string filters, string? sort) =>
         new() { IsShared = true, Name = name.Trim(), Filters = filters, Sort = sort };
+
+    public void Update(string name, string filters, string? sort)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentException.ThrowIfNullOrWhiteSpace(filters);
+        Name = name.Trim();
+        Filters = filters;
+        Sort = sort;
+    }
 }

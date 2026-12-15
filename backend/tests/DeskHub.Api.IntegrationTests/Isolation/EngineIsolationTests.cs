@@ -106,7 +106,7 @@ public sealed class EngineIsolationTests(DeskHubFixture fixture)
         var requester = await db.Users.FirstAsync();
         var policy = await db.SlaPolicies.FirstAsync();
         var tickets = Enumerable.Range(1, count)
-            .Select(i => Ticket.Create($"Ticket {i}", "Descripción", requester.Id, teamId: null, policy, DateTimeOffset.UtcNow))
+            .Select(i => Ticket.Create($"Ticket {i}", "Descripción", requester.Id, teamId: null, policy, actorId: null, DateTimeOffset.UtcNow))
             .ToList();
 
         foreach (var ticket in tickets)

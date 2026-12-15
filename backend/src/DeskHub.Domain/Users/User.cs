@@ -61,6 +61,37 @@ public sealed class User : Entity
 
     public void RecordLogin(DateTimeOffset now) => LastLoginAt = now;
 
+    public void Rename(string fullName)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(fullName);
+        FullName = fullName.Trim();
+    }
+
+    /// <summary>Cambia el rol. El de Owner no se otorga (ver <see cref="UserManagementRules"/>).</summary>
+    public void ChangeRole(Role role)
+    {
+        UserManagementRules.EnsureNotOwnerRole(role);
+        if (Role == Role.Owner)
+        {
+            throw new DomainException("El rol del Owner no se puede cambiar.");
+        }
+
+        Role = role;
+    }
+
+    /// <summary>Desactiva el usuario: no podrá iniciar sesión. No hay borrado físico.</summary>
+    public void Deactivate()
+    {
+        if (Role == Role.Owner)
+        {
+            throw new DomainException("El Owner no se puede desactivar.");
+        }
+
+        IsActive = false;
+    }
+
+    public void Activate() => IsActive = true;
+
     public void ChangePasswordHash(string passwordHash)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(passwordHash);

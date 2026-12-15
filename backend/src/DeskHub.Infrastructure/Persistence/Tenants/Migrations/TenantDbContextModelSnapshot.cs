@@ -305,6 +305,9 @@ namespace DeskHub.Infrastructure.Persistence.Tenants.Migrations
                             b1.Property<DateTimeOffset?>("AtRiskNotifiedAt")
                                 .HasColumnType("datetimeoffset");
 
+                            b1.Property<DateTimeOffset?>("FirstResponseAtRiskAt")
+                                .HasColumnType("datetimeoffset");
+
                             b1.Property<DateTimeOffset?>("FirstResponseBreachedAt")
                                 .HasColumnType("datetimeoffset");
 
@@ -316,6 +319,9 @@ namespace DeskHub.Infrastructure.Persistence.Tenants.Migrations
 
                             b1.Property<long>("PausedDuration")
                                 .HasColumnType("bigint");
+
+                            b1.Property<DateTimeOffset?>("ResolutionAtRiskAt")
+                                .HasColumnType("datetimeoffset");
 
                             b1.Property<DateTimeOffset?>("ResolutionBreachedAt")
                                 .HasColumnType("datetimeoffset");
@@ -492,6 +498,11 @@ namespace DeskHub.Infrastructure.Persistence.Tenants.Migrations
 
                     b.HasIndex("Email")
                         .IsUnique();
+
+                    b.HasIndex("Role")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Users_SingleOwner")
+                        .HasFilter("[Role] = N'Owner'");
 
                     b.ToTable("Users", (string)null);
                 });
