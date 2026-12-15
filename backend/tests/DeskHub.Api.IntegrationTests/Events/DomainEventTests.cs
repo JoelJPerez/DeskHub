@@ -1,5 +1,9 @@
+using System.Net;
+using System.Net.Http.Json;
+using DeskHub.Api.Endpoints;
 using DeskHub.Api.IntegrationTests.Infrastructure;
 using DeskHub.Application.Abstractions;
+using DeskHub.Application.Features.Tickets;
 using DeskHub.Domain.Tickets;
 using DeskHub.Infrastructure.Persistence.Interceptors;
 using DeskHub.Infrastructure.Persistence.Tenants;
@@ -55,6 +59,30 @@ public sealed class DomainEventTests(DeskHubFixture fixture)
         (await StatusInDb(tenant.Slug, ticket.Id)).Should().Be(TicketStatus.New);
         (await Activities(tenant.Slug, ticket.Id)).Should().Equal(TicketActivityType.Created);
         PublishedFor(ticket).Should().HaveCount(publicados, "un guardado fallido no publica nada");
+    }
+
+    [Fact]
+    public async Task PorHttp_SiFallaLaActividad_ElCambioDeEstadoDa500_YNoSeGuarda()
+    {
+        var tenant = await fixture.CreateTenantAsync();
+        var schema = await SchemaAsync(tenant.Slug);
+        using var client = fixture.RecordingApi.CreateClient(new() { BaseAddress = new Uri($"http://{tenant.Slug}.localhost") });
+        var login = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest(tenant.OwnerEmail, tenant.OwnerPassword));
+        client.DefaultRequestHeaders.Authorization = new("Bearer", (await login.Content.ReadFromJsonAsync<SessionResponse>())!.AccessToken);
+        var ticket = await (await client.PostAsJsonAsync("/api/tickets", new { subject = "Asunto", description = "Descripción" }))
+            .ShouldBeAsync<TicketDetailDto>(HttpStatusCode.Created);
+
+        await fixture.ExecuteAdminAsync($"""
+            CREATE TRIGGER [{schema}].[TR_TicketActivities_Falla] ON [{schema}].[TicketActivities] AFTER INSERT AS
+            THROW 50001, 'Actividad rechazada (trigger de prueba).', 1;
+            """);
+
+        await (await client.PostAsJsonAsync($"/api/tickets/{ticket.Id}/status", new { status = "Pending" }))
+            .ShouldBeProblemAsync(HttpStatusCode.InternalServerError);
+
+        (await StatusInDb(tenant.Slug, ticket.Id)).Should().Be(TicketStatus.New);
+        (await Activities(tenant.Slug, ticket.Id)).Should().Equal(TicketActivityType.Created);
+        Publisher.Published.Select(n => n.Event).OfType<TicketStatusChanged>().Should().NotContain(e => e.Ticket.Id == ticket.Id);
     }
 
     [Fact]

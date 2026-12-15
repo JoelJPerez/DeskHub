@@ -5,7 +5,8 @@
     <IsPackable>false</IsPackable>
     <OutputType>Exe</OutputType>
     <!-- Los nombres de los tests usan guiones bajos (Metodo_Escenario_Resultado). -->
-    <NoWarn>$(NoWarn);CA1707;CA2007;CA1515;xUnit1051</NoWarn>
+    <!-- CA1861: los arreglos literales en los datos de prueba se leen mejor en línea que como campos. -->
+    <NoWarn>$(NoWarn);CA1707;CA2007;CA1515;CA1861;xUnit1051</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

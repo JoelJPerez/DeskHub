@@ -59,7 +59,10 @@ public static class DependencyInjection
         {
             var tenant = sp.GetRequiredService<ITenantContext>().Tenant;
             options
-                .UseSqlServer(sp.GetRequiredService<TenantConnectionFactory>().CreateConnectionString(tenant))
+                .UseSqlServer(
+                    sp.GetRequiredService<TenantConnectionFactory>().CreateConnectionString(tenant),
+                    // El detalle del ticket incluye comentarios y adjuntos: una consulta por colección, sin producto cartesiano.
+                    sql => sql.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery))
                 .AddInterceptors(sp.GetRequiredService<DomainEventInterceptor>());
         });
         services.AddScoped<ITenantDbContext>(sp => sp.GetRequiredService<TenantDbContext>());
