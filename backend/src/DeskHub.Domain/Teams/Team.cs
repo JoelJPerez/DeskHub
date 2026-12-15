@@ -26,11 +26,25 @@ public sealed class Team : Entity
 
     public IReadOnlyCollection<TeamMember> Members => _members;
 
-    public static Team Create(string name, string? description = null)
+    public static Team Create(string name, string? description = null, bool autoAssign = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        return new Team { Name = name.Trim(), Description = description?.Trim() };
+        return new Team { Name = name.Trim(), Description = Clean(description), AutoAssign = autoAssign };
     }
+
+    public void Update(string name, string? description, bool autoAssign)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        Name = name.Trim();
+        Description = Clean(description);
+        AutoAssign = autoAssign;
+    }
+
+    /// <summary>Quita al usuario del equipo. Devuelve false si no era miembro.</summary>
+    public bool RemoveMember(Guid userId) => _members.RemoveAll(m => m.UserId == userId) > 0;
+
+    private static string? Clean(string? description) =>
+        string.IsNullOrWhiteSpace(description) ? null : description.Trim();
 
     public void AddMember(Guid userId)
     {

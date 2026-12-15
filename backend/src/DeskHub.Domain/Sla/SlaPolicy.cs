@@ -73,13 +73,68 @@ public sealed class SlaTracking
 
     public DateTimeOffset? ResolutionBreachedAt { get; private set; }
 
-    /// <summary>Calcula los vencimientos desde la creación del ticket con los objetivos de la política.</summary>
+    /// <summary>Instante en que la primera respuesta pasa a estar "en riesgo" (umbral de la política).</summary>
+    public DateTimeOffset? FirstResponseAtRiskAt { get; private set; }
+
+    /// <summary>Instante en que la resolución pasa a estar "en riesgo"; se corre con las pausas.</summary>
+    public DateTimeOffset? ResolutionAtRiskAt { get; private set; }
+
+    public bool IsPaused => PausedAt is not null;
+
+    /// <summary>
+    /// Calcula los vencimientos desde la creación del ticket con los objetivos de la política.
+    /// La resolución suma el tiempo ya pausado; una pausa en curso se suma al reanudar.
+    /// </summary>
     public void Apply(SlaPolicy policy, TicketPriority priority, DateTimeOffset createdAt)
     {
         ArgumentNullException.ThrowIfNull(policy);
         var target = policy.TargetFor(priority);
+        var threshold = policy.AtRiskThresholdPercent / 100.0;
+
         SlaPolicyId = policy.Id;
         FirstResponseDueAt = createdAt.AddMinutes(target.FirstResponseMinutes);
+        FirstResponseAtRiskAt = createdAt.AddMinutes(target.FirstResponseMinutes * threshold);
         ResolutionDueAt = createdAt.AddMinutes(target.ResolutionMinutes).Add(PausedDuration);
+        ResolutionAtRiskAt = createdAt.AddMinutes(target.ResolutionMinutes * threshold).Add(PausedDuration);
+    }
+
+    /// <summary>Detiene el reloj de resolución (En espera o Resuelto). La primera respuesta no se pausa.</summary>
+    public void Pause(DateTimeOffset now) => PausedAt ??= now;
+
+    /// <summary>Reanuda el reloj: los vencimientos de resolución se corren lo que duró la pausa.</summary>
+    public void Resume(DateTimeOffset now)
+    {
+        if (PausedAt is not { } pausedAt)
+        {
+            return;
+        }
+
+        var span = now > pausedAt ? now - pausedAt : TimeSpan.Zero;
+        PausedDuration += span;
+        ResolutionDueAt = ResolutionDueAt?.Add(span);
+        ResolutionAtRiskAt = ResolutionAtRiskAt?.Add(span);
+        PausedAt = null;
+    }
+
+    /// <summary>Marca el incumplimiento de primera respuesta si llegó tarde.</summary>
+    public void RecordFirstResponse(DateTimeOffset now)
+    {
+        if (FirstResponseDueAt is { } due && now > due)
+        {
+            FirstResponseBreachedAt ??= now;
+        }
+    }
+
+    /// <summary>
+    /// Marca el incumplimiento de resolución si llegó tarde. Si el reloj ya estaba pausado (En espera),
+    /// cuenta el instante en que se pausó.
+    /// </summary>
+    public void RecordResolution(DateTimeOffset now)
+    {
+        var effective = PausedAt ?? now;
+        if (ResolutionDueAt is { } due && effective > due)
+        {
+            ResolutionBreachedAt ??= now;
+        }
     }
 }

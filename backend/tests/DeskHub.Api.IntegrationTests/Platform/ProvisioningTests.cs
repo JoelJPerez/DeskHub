@@ -74,7 +74,7 @@ public sealed class ProvisioningTests(DeskHubFixture fixture)
         }
 
         await using var connection = await fixture.OpenTenantConnectionAsync(tenant.Slug);
-        (await QuerySingleAsync(connection, "SELECT COUNT(*) FROM [__EFMigrationsHistory]")).Should().Be("1");
+        (await QuerySingleAsync(connection, "SELECT COUNT(*) FROM [__EFMigrationsHistory]")).Should().Be("2");
         (await QuerySingleAsync(connection, "SELECT COUNT(*) FROM [Users]")).Should().Be("1");
         (await QuerySingleAsync(connection, "SELECT COUNT(*) FROM [Teams]")).Should().Be("1");
         (await QuerySingleAsync(connection, "SELECT COUNT(*) FROM [SlaPolicies]")).Should().Be("1");

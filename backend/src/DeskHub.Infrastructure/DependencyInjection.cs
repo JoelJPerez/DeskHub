@@ -3,6 +3,7 @@ using DeskHub.Infrastructure.Identity;
 using DeskHub.Infrastructure.Jobs;
 using DeskHub.Infrastructure.MultiTenancy;
 using DeskHub.Infrastructure.Persistence.Catalog;
+using DeskHub.Infrastructure.Persistence.Interceptors;
 using DeskHub.Infrastructure.Persistence.Tenants;
 using Hangfire;
 using Hangfire.SqlServer;
@@ -38,6 +39,16 @@ public static class DependencyInjection
         AddPersistence(services);
         AddMultiTenancy(services);
 
+        // Adjuntos: la ruta relativa se resuelve contra la raíz de la aplicación (ContentRoot).
+        services.AddSingleton(sp =>
+        {
+            var storage = configuration.GetSection(StorageOptions.Section).Get<StorageOptions>() ?? new StorageOptions();
+            var contentRoot = sp.GetService<Microsoft.Extensions.Hosting.IHostEnvironment>()?.ContentRootPath ?? AppContext.BaseDirectory;
+            storage.AttachmentsPath = Path.GetFullPath(Path.Combine(contentRoot, storage.AttachmentsPath));
+            return storage;
+        });
+        services.AddScoped<IFileStorage, Storage.LocalFileStorage>();
+
         services.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();
         services.AddSingleton<ITokenService, JwtTokenService>();
 
@@ -52,10 +63,17 @@ public static class DependencyInjection
         services.AddScoped<ICatalogDbContext>(sp => sp.GetRequiredService<CatalogDbContext>());
 
         // La cadena de conexión depende del tenant del scope: sin tenant resuelto, no hay TenantDbContext.
+        // El interceptor guarda la actividad del ticket en el mismo SaveChanges y publica los eventos después del commit.
+        services.AddScoped<DomainEventInterceptor>();
         services.AddDbContext<TenantDbContext>((sp, options) =>
         {
             var tenant = sp.GetRequiredService<ITenantContext>().Tenant;
-            options.UseSqlServer(sp.GetRequiredService<TenantConnectionFactory>().CreateConnectionString(tenant));
+            options
+                .UseSqlServer(
+                    sp.GetRequiredService<TenantConnectionFactory>().CreateConnectionString(tenant),
+                    // El detalle del ticket incluye comentarios y adjuntos: una consulta por colección, sin producto cartesiano.
+                    sql => sql.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery))
+                .AddInterceptors(sp.GetRequiredService<DomainEventInterceptor>());
         });
         services.AddScoped<ITenantDbContext>(sp => sp.GetRequiredService<TenantDbContext>());
     }
@@ -72,6 +90,7 @@ public static class DependencyInjection
         services.AddSingleton<DatabaseBootstrapper>();
         services.AddScoped<TenantMigrator>();
         services.AddScoped<TenantProvisioner>();
+        services.AddSingleton<TenantScopeFactory>();
     }
 
     private static void AddJobs(IServiceCollection services, IConfiguration configuration)

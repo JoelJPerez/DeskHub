@@ -40,6 +40,11 @@ appsettings.Local.json
 mssqldata/
 
 ###############
+# Adjuntos locales (Storage:AttachmentsPath)
+###############
+App_Data/
+
+###############
 # OS
 ###############
 Thumbs.db

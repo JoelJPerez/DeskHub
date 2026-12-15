@@ -1,4 +1,5 @@
 using System.Threading.RateLimiting;
+using DeskHub.Application.Abstractions;
 using Microsoft.AspNetCore.RateLimiting;
 
 namespace DeskHub.Api.Hosting;
@@ -12,11 +13,12 @@ public sealed class RateLimitingOptions
     public int RegisterPerHour { get; set; } = 5;
 }
 
-/// <summary>Límites por IP para el login y el registro de helpdesks.</summary>
+/// <summary>Límites por IP para el login, el registro de helpdesks y el registro de clientes (este último, por tenant + IP).</summary>
 public static class RateLimitingSetup
 {
     public const string LoginPolicy = "login";
     public const string RegisterPolicy = "register";
+    public const string CustomerSignupPolicy = "customer-signup";
 
     public static IServiceCollection AddDeskHubRateLimiting(this IServiceCollection services, IConfiguration configuration)
     {
@@ -47,13 +49,23 @@ public static class RateLimitingSetup
 
             options.AddPolicy(LoginPolicy, http => FixedWindow(http, limits.LoginPerMinute, TimeSpan.FromMinutes(1)));
             options.AddPolicy(RegisterPolicy, http => FixedWindow(http, limits.RegisterPerHour, TimeSpan.FromHours(1)));
+
+            // Mismo cupo que el registro de helpdesks, en una partición propia por tenant: registrarse en un
+            // helpdesk no consume el cupo de otro ni el de crear helpdesks.
+            options.AddPolicy(CustomerSignupPolicy, http => FixedWindow(http, limits.RegisterPerHour, TimeSpan.FromHours(1), TenantKey(http)));
         });
 
         return services;
     }
 
-    private static RateLimitPartition<string> FixedWindow(HttpContext http, int permits, TimeSpan window) =>
+    private static RateLimitPartition<string> FixedWindow(HttpContext http, int permits, TimeSpan window, string scope = "") =>
         RateLimitPartition.GetFixedWindowLimiter(
-            http.Connection.RemoteIpAddress?.ToString() ?? "desconocida",
+            $"{scope}|{http.Connection.RemoteIpAddress?.ToString() ?? "desconocida"}",
             _ => new FixedWindowRateLimiterOptions { PermitLimit = permits, Window = window, QueueLimit = 0 });
+
+    private static string TenantKey(HttpContext http)
+    {
+        var tenant = http.RequestServices.GetService<ITenantContext>();
+        return tenant is { IsResolved: true } ? tenant.Tenant.Id.ToString() : "sin-tenant";
+    }
 }

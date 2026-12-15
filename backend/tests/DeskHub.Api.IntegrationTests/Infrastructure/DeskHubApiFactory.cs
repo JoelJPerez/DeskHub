@@ -12,6 +12,9 @@ namespace DeskHub.Api.IntegrationTests.Infrastructure;
 public sealed class DeskHubApiFactory(string adminConnection, string catalogConnection, string tenantTemplate)
     : WebApplicationFactory<Program>
 {
+    /// <summary>Carpeta temporal de adjuntos de esta corrida; el fixture la borra al terminar.</summary>
+    public string AttachmentsPath { get; } = Path.Combine(Path.GetTempPath(), $"deskhub-tests-{Guid.NewGuid():N}");
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
@@ -24,6 +27,7 @@ public sealed class DeskHubApiFactory(string adminConnection, string catalogConn
         builder.UseSetting("Tenancy:CredentialSecrets:1", "secreto-de-tests-para-credenciales-de-tenant-01");
         builder.UseSetting("Jwt:SigningKey", "clave-de-tests-para-firmar-jwt-0123456789abcdef");
         builder.UseSetting("Hangfire:Enabled", "false");
+        builder.UseSetting("Storage:AttachmentsPath", AttachmentsPath);
         builder.UseSetting("RateLimiting:LoginPerMinute", "10000");
         builder.UseSetting("RateLimiting:RegisterPerHour", "10000");
         builder.UseSetting("Serilog:MinimumLevel:Default", "Warning");
