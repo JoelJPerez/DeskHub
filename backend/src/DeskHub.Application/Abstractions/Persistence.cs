@@ -55,4 +55,8 @@ public interface ITenantDbContext
     DbSet<TenantSettings> Settings { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Entrada del change tracker (por ejemplo, para recargar una entidad tras un conflicto de concurrencia).</summary>
+    Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry<TEntity> Entry<TEntity>(TEntity entity)
+        where TEntity : class;
 }

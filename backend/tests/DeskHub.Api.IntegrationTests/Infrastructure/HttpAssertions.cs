@@ -24,6 +24,20 @@ public static class HttpAssertions
         return JsonSerializer.Deserialize<T>(body, JsonOptions)!;
     }
 
+    public static async Task<JsonElement> ShouldBeProblemAsync(this Task<HttpResponseMessage> response, HttpStatusCode status)
+    {
+        ArgumentNullException.ThrowIfNull(response);
+        using var message = await response;
+        return await message.ShouldBeProblemAsync(status);
+    }
+
+    public static async Task<T> ShouldBeAsync<T>(this Task<HttpResponseMessage> response, HttpStatusCode status)
+    {
+        ArgumentNullException.ThrowIfNull(response);
+        using var message = await response;
+        return await message.ShouldBeAsync<T>(status);
+    }
+
     public static readonly JsonSerializerOptions JsonOptions = CreateOptions();
 
     private static JsonSerializerOptions CreateOptions()

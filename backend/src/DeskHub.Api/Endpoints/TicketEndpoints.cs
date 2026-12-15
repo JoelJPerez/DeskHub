@@ -93,6 +93,17 @@ public static class TicketEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
+        tickets.MapPost("/{id:guid}/assign", async (Guid id, AssignTicketRequest request, ISender sender, CancellationToken ct) =>
+                TypedResults.Ok(await sender.Send(new AssignTicketCommand(id, request.AssigneeId, request.Auto), ct)))
+            .RequirePermission(Permissions.Tickets.Assign)
+            .WithName("AssignTicket")
+            .WithSummary("Asigna, reasigna o desasigna el ticket")
+            .WithDescription("Con assigneeId asigna a ese agente; con assigneeId null desasigna; con auto=true usa el round-robin del equipo (plan Pro o Enterprise).")
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+
         tickets.MapPost("/{id:guid}/comments", async (Guid id, AddCommentRequest request, ISender sender, CancellationToken ct) =>
             {
                 var comment = await sender.Send(new AddCommentCommand(id, request.Body, request.IsInternal), ct);
@@ -119,3 +130,5 @@ public static class TicketEndpoints
 }
 
 public sealed record AddCommentRequest(string Body, bool IsInternal = false);
+
+public sealed record AssignTicketRequest(Guid? AssigneeId, bool Auto = false);

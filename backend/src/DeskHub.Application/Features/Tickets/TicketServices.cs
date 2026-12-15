@@ -73,7 +73,7 @@ public static class TicketReferences
 /// </summary>
 public sealed class RoundRobinAssigner(ITenantDbContext db, ITenantContext tenant, TimeProvider clock)
 {
-    public const int MaxAttempts = 3;
+    public const int MaxAttempts = 5;
 
     /// <summary>Si el equipo asigna solo y el plan lo incluye, reclama al siguiente agente; si no, null.</summary>
     public async Task<Guid?> TryClaimForTeamAsync(Guid? teamId, CancellationToken cancellationToken)
@@ -115,13 +115,16 @@ public sealed class RoundRobinAssigner(ITenantDbContext db, ITenantContext tenan
             }
             catch (DbUpdateConcurrencyException ex) when (attempt < MaxAttempts)
             {
-                // Otro request reclamó a la vez: se recargan solo los miembros en conflicto y se vuelve a elegir.
-                foreach (var entry in ex.Entries)
+                // Otro request reclamó a la vez. Se recargan TODOS los miembros (no solo el del conflicto):
+                // elegir de nuevo con los demás desactualizados llevaría a otro conflicto seguro.
+                await Task.Delay(Random.Shared.Next(5, 25 * attempt), cancellationToken);
+                foreach (var member in members.ToList())
                 {
+                    var entry = ex.Entries.FirstOrDefault(e => ReferenceEquals(e.Entity, member)) ?? db.Entry(member);
                     await entry.ReloadAsync(cancellationToken);
-                    if (entry.State == EntityState.Detached && entry.Entity is TeamMember removed)
+                    if (entry.State == EntityState.Detached)
                     {
-                        members.Remove(removed);
+                        members.Remove(member);
                     }
                 }
             }
