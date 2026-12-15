@@ -23,11 +23,12 @@ public sealed class UploadAttachmentValidator : AbstractValidator<UploadAttachme
     public UploadAttachmentValidator(StorageOptions storage)
     {
         ArgumentNullException.ThrowIfNull(storage);
-        RuleFor(x => x.FileName).NotEmpty().WithName("file").WithMessage("Adjunte un archivo.");
+        RuleFor(x => x.FileName).NotEmpty().OverridePropertyName("file").WithMessage("Adjunte un archivo.");
         RuleFor(x => x.Length)
-            .GreaterThan(0).WithName("file").WithMessage("El archivo está vacío.")
-            .LessThanOrEqualTo(storage.MaxFileSizeBytes).WithName("file")
-            .WithMessage($"El archivo supera el tamaño máximo de {storage.MaxFileSizeMb} MB.");
+            .GreaterThan(0).WithMessage("El archivo está vacío.")
+            .LessThanOrEqualTo(storage.MaxFileSizeBytes)
+            .WithMessage($"El archivo supera el tamaño máximo de {storage.MaxFileSizeMb} MB.")
+            .OverridePropertyName("file");
     }
 }
 
@@ -76,27 +77,30 @@ public sealed partial class UploadAttachmentHandler(
 
         command.Content.Position = 0;
 
-        // 2. Escribir el archivo.
+        // El nombre de quien sube se lee antes: después del commit no debe quedar nada que pueda fallar
+        // y disparar la compensación sobre un adjunto ya guardado.
+        var uploader = await db.Users.AsNoTracking().Where(u => u.Id == access.UserId).Select(u => u.FullName).SingleAsync(cancellationToken);
+
+        // 2. Escribir el archivo y guardar el registro. Si cualquiera de los dos falla (incluida la cancelación o
+        // una escritura a medias), se borra el archivo y se relanza el error original.
         var now = clock.GetUtcNow();
         var key = $"{now:yyyy}/{now:MM}/{Guid.NewGuid():N}";
-        await storage.SaveAsync(key, command.Content, cancellationToken);
-
-        // 3. Guardar el registro; si falla (incluida la cancelación), se borra el archivo y se relanza el error original.
+        Attachment attachment;
         try
         {
-            var attachment = ticket.AddAttachment(
+            await storage.SaveAsync(key, command.Content, cancellationToken);
+            attachment = ticket.AddAttachment(
                 command.CommentId, AttachmentRules.SanitizeFileName(command.FileName), type.ContentType, command.Length, key, access.UserId, now);
             await db.SaveChangesAsync(cancellationToken);
-
-            var uploader = await db.Users.AsNoTracking().Where(u => u.Id == access.UserId).Select(u => u.FullName).SingleAsync(CancellationToken.None);
-            return new AttachmentDto(attachment.Id, attachment.CommentId, attachment.FileName, attachment.ContentType, attachment.SizeBytes,
-                new UserRefDto(access.UserId, uploader), attachment.UploadedAt);
         }
         catch
         {
             await DeleteOrphanAsync(key);
             throw;
         }
+
+        return new AttachmentDto(attachment.Id, attachment.CommentId, attachment.FileName, attachment.ContentType, attachment.SizeBytes,
+                new UserRefDto(access.UserId, uploader), attachment.UploadedAt);
     }
 
     private async Task DeleteOrphanAsync(string key)

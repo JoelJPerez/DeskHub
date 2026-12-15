@@ -41,7 +41,7 @@ public sealed class AttachmentTests(DeskHubFixture fixture)
     }
 
     [Fact]
-    public async Task TipoProhibido_FirmaFalsa_Vacio_OMuyGrande_Dan400Or413()
+    public async Task TipoProhibido_FirmaFalsa_Vacio_OMuyGrande_Dan400()
     {
         await using var s = await TicketScenario.CreateAsync(fixture);
         var ticket = await s.CustomerTicketAsync();
@@ -56,7 +56,8 @@ public sealed class AttachmentTests(DeskHubFixture fixture)
         var big = new byte[(10 * 1024 * 1024) + 1];
         Pdf.CopyTo(big, 0);
         using var response = await Upload(s.CustomerClient, ticket.Id, "grande.pdf", big);
-        response.StatusCode.Should().BeOneOf(HttpStatusCode.BadRequest, HttpStatusCode.RequestEntityTooLarge);
+        (await response.ShouldBeProblemAsync(HttpStatusCode.BadRequest)).GetProperty("errors").GetProperty("file")[0].GetString()
+            .Should().Be("El archivo supera el tamaño máximo de 10 MB.", "por debajo del límite del endpoint lo rechaza el validador");
 
         Directory.Exists(await TenantFolderAsync(s)).Should().BeFalse("ningún archivo rechazado llega al almacenamiento");
     }

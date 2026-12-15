@@ -115,6 +115,8 @@ public sealed class SlaTrackingTests
         { "resuelto a tiempo", ResueltoATiempo, 100, SlaStatus.Met },
         { "cerrado a tiempo", CerradoATiempo, 100, SlaStatus.Met },
         { "resuelto tarde", ResueltoTarde, 100, SlaStatus.Breached },
+        { "resuelto sin responder después de vencer la primera respuesta", ResueltoSinResponderTarde, 100, SlaStatus.Breached },
+        { "resuelto sin responder antes de vencer la primera respuesta", ResueltoSinResponderATiempo, 100, SlaStatus.Met },
     };
 
     [Theory]
@@ -175,6 +177,20 @@ public sealed class SlaTrackingTests
     {
         var ticket = ResueltoATiempo();
         ticket.ChangeStatus(TicketStatus.Closed, Agente, T0.AddHours(80));
+        return ticket;
+    }
+
+    private static Ticket ResueltoSinResponderTarde()
+    {
+        var ticket = Nuevo();
+        ticket.ChangeStatus(TicketStatus.Resolved, Agente, T0.AddHours(9));
+        return ticket;
+    }
+
+    private static Ticket ResueltoSinResponderATiempo()
+    {
+        var ticket = Nuevo();
+        ticket.ChangeStatus(TicketStatus.Resolved, Agente, T0.AddHours(2));
         return ticket;
     }
 

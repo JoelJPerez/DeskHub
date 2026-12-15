@@ -110,6 +110,13 @@ public sealed partial class Ticket : AggregateRoot
                 break;
             case TicketStatus.Resolved:
                 ResolvedAt = now;
+
+                // Resolver sin respuesta pública no "cumple" la primera respuesta: si ya venció, queda incumplida.
+                if (FirstRespondedAt is null)
+                {
+                    Sla.RecordFirstResponse(now);
+                }
+
                 Sla.RecordResolution(now);
                 Sla.Pause(now);
                 break;
