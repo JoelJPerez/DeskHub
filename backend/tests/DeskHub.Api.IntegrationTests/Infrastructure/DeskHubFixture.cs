@@ -2,8 +2,14 @@ using System.Net.Http.Json;
 using DeskHub.Api.Endpoints;
 using DeskHub.Application.Features.Platform;
 using DeskHub.Infrastructure.MultiTenancy;
+using DeskHub.Infrastructure.Persistence.Interceptors;
+using Mediator;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Testcontainers.MsSql;
 
 [assembly: AssemblyFixture(typeof(DeskHub.Api.IntegrationTests.Infrastructure.DeskHubFixture))]
@@ -26,6 +32,18 @@ public sealed class DeskHubFixture : IAsyncLifetime
     private readonly MsSqlContainer _sql = new MsSqlBuilder(Image).WithPassword(SaPassword).Build();
 
     public DeskHubApiFactory Factory { get; private set; } = null!;
+
+    /// <summary>Publicador de prueba de <see cref="RecordingApi"/>.</summary>
+    public RecordingPublisher Publisher { get; } = new();
+
+    /// <summary>Logs de Warning o superior del interceptor de eventos en <see cref="RecordingApi"/>.</summary>
+    public CapturingLoggerProvider Logs { get; } = new();
+
+    /// <summary>
+    /// La misma API, pero con <see cref="Publisher"/> en lugar de Mediator para los eventos post-commit.
+    /// No migra al arrancar: el host principal ya lo hizo y no deben competir.
+    /// </summary>
+    public WebApplicationFactory<Program> RecordingApi { get; private set; } = null!;
 
     public string AdminConnectionString { get; private set; } = null!;
 
@@ -57,12 +75,25 @@ public sealed class DeskHubFixture : IAsyncLifetime
 
         // Arranca el host: aplica el bootstrap y las migraciones antes del primer test.
         _ = Factory.Server;
+
+        RecordingApi = Factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("Database:MigrateOnStartup", "false");
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IPublisher>();
+                services.AddSingleton<IPublisher>(Publisher);
+                // Serilog reemplaza a los providers: el logger del interceptor se toma directo del de prueba.
+                services.AddSingleton(new LoggerFactory([Logs]).CreateLogger<DomainEventInterceptor>());
+            });
+        });
     }
 
     public async ValueTask DisposeAsync()
     {
         if (Factory is not null)
         {
+            await RecordingApi.DisposeAsync();
             await Factory.DisposeAsync();
         }
 
@@ -117,6 +148,24 @@ public sealed class DeskHubFixture : IAsyncLifetime
         var connection = new SqlConnection(connectionString);
         await connection.OpenAsync();
         return connection;
+    }
+
+    /// <summary>Scope de DI ligado al tenant (como un request): su TenantDbContext lleva el interceptor de eventos.</summary>
+    public static async Task<AsyncServiceScope> TenantScopeAsync(IServiceProvider services, string slug)
+    {
+        var tenant = await services.GetRequiredService<DeskHub.Application.Abstractions.ITenantStore>().FindBySlugAsync(slug);
+        return services.GetRequiredService<TenantScopeFactory>().CreateScope(tenant!);
+    }
+
+    /// <summary>Ejecuta SQL con la identidad admin (por ejemplo, un trigger de prueba en el schema de un tenant).</summary>
+    public async Task ExecuteAdminAsync(string sql)
+    {
+        await using var connection = await OpenConnectionAsync(AdminConnectionString);
+        await using var command = connection.CreateCommand();
+#pragma warning disable CA2100 // SQL de prueba armado con nombres de schema controlados por el test.
+        command.CommandText = sql;
+#pragma warning restore CA2100
+        await command.ExecuteNonQueryAsync();
     }
 
     public static async Task<SqlConnection> OpenConnectionAsync(string connectionString)
