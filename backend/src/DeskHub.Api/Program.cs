@@ -82,6 +82,7 @@ app.MapDeskHubHealthChecks();
 app.MapPlatformEndpoints();
 app.MapAuthEndpoints();
 app.MapUserEndpoints();
+app.MapTeamEndpoints();
 
 var dashboard = app.Services.GetRequiredService<HangfireDashboardOptions>();
 if (app.Configuration.GetValue("Hangfire:Enabled", defaultValue: true) && dashboard.IsConfigured)
