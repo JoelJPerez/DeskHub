@@ -23,6 +23,8 @@
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
     <!-- Hangfire.Core exige Newtonsoft.Json >= 11.0.1, que tiene una vulnerabilidad alta; se fija una versión corregida. -->
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
+    <!-- Dependencia transitiva de Microsoft.IdentityModel: la 10.0.2 tiene una vulnerabilidad alta (CVE-2026-128145). -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
   </ItemGroup>
   <ItemGroup Label="Api">
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
