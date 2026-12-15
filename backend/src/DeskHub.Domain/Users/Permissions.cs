@@ -30,6 +30,26 @@ public static class Permissions
     public const string UsersManage = "users.manage";
     public const string UsersManageAdmins = "users.manage.admins";
     public const string BillingManage = "billing.manage";
+
+    /// <summary>Todos los permisos; las policies <c>perm:*</c> solo se construyen para estos valores.</summary>
+    public static readonly IReadOnlyList<string> All =
+    [
+        Tickets.Create,
+        Tickets.ViewOwn,
+        Tickets.ViewAll,
+        Tickets.Update,
+        Tickets.Assign,
+        Comments.Public,
+        Comments.Internal,
+        Views.ManageOwn,
+        Views.ManageShared,
+        TeamsManage,
+        SlaManage,
+        SettingsManage,
+        UsersManage,
+        UsersManageAdmins,
+        BillingManage,
+    ];
 }
 
 /// <summary>

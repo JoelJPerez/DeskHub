@@ -95,6 +95,8 @@ public static class ApiServices
                 .Build());
 
         services.AddScoped<IAuthorizationHandler, TenantMatchHandler>();
+        services.AddSingleton<IAuthorizationHandler, PermissionAuthorizationHandler>();
+        services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
         services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationMiddlewareResultHandler, ProblemDetailsAuthorizationResultHandler>();
     }
 

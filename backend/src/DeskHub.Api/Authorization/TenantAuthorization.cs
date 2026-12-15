@@ -93,4 +93,9 @@ public sealed class HttpCurrentUser(IHttpContextAccessor accessor) : ICurrentUse
 
     public Guid? TenantId =>
         Guid.TryParse(Principal?.FindFirstValue(DeskHubClaims.TenantId), out var id) ? id : null;
+
+    public bool HasPermission(string permission) =>
+        IsAuthenticated
+        && Enum.TryParse<Role>(Principal?.FindFirstValue(DeskHubClaims.Role), out var role)
+        && RolePermissions.Has(role, permission);
 }

@@ -35,4 +35,7 @@ public interface ICurrentUser
     Role Role { get; }
 
     Guid? TenantId { get; }
+
+    /// <summary>Permiso derivado del rol (matriz <see cref="RolePermissions"/>).</summary>
+    bool HasPermission(string permission);
 }
