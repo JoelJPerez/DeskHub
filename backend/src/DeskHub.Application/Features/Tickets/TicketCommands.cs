@@ -207,10 +207,11 @@ public sealed class GetTicketHandler(TicketMapper mapper) : IQueryHandler<GetTic
         await mapper.LoadDetailAsync(query.Id, cancellationToken);
 }
 
-/// <summary>Bandeja paginada, filtrada y ordenada.</summary>
+/// <summary>Bandeja paginada. Con <c>ViewId</c>, los filtros y el orden de la vista reemplazan a los de la query.</summary>
 public sealed record ListTicketsQuery(
     TicketFilter Filter,
     string? Sort = null,
+    Guid? ViewId = null,
     int Page = 1,
     int PageSize = Paging.DefaultPageSize) : IQuery<PagedResult<TicketListItemDto>>;
 
@@ -225,12 +226,18 @@ public sealed class ListTicketsValidator : AbstractValidator<ListTicketsQuery>
     }
 }
 
-public sealed class ListTicketsHandler(ITenantDbContext db, TicketAccess access, TicketMapper mapper, TimeProvider clock)
+public sealed class ListTicketsHandler(ITenantDbContext db, TicketAccess access, TicketMapper mapper, Views.SavedViewResolver views, TimeProvider clock)
     : IQueryHandler<ListTicketsQuery, PagedResult<TicketListItemDto>>
 {
     public async ValueTask<PagedResult<TicketListItemDto>> Handle(ListTicketsQuery query, CancellationToken cancellationToken)
     {
         var (filter, sort) = (query.Filter, query.Sort);
+        if (query.ViewId is { } viewId)
+        {
+            // La vista reemplaza los filtros y el orden de la query.
+            (filter, sort) = await views.ResolveAsync(viewId, cancellationToken);
+        }
+
         var tickets = TicketFilters.Apply(access.Visible(db.Tickets.AsNoTracking()), filter, access.IsAgent, access.UserId, clock.GetUtcNow());
         var page = await TicketSort.Apply(tickets, sort).ToPagedAsync(query.Page, query.PageSize, cancellationToken);
         return new PagedResult<TicketListItemDto>(await mapper.ToListItemsAsync(page.Items, cancellationToken), page.Page, page.PageSize, page.Total);

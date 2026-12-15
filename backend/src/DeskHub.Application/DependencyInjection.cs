@@ -21,6 +21,7 @@ public static class DependencyInjection
         services.AddScoped<Features.Tickets.TicketAccess>();
         services.AddScoped<Features.Tickets.TicketMapper>();
         services.AddScoped<Features.Tickets.RoundRobinAssigner>();
+        services.AddScoped<Features.Views.SavedViewResolver>();
         return services;
     }
 }

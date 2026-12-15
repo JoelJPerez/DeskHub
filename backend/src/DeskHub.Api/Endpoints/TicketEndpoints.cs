@@ -28,6 +28,7 @@ public static class TicketEndpoints
                 string? q,
                 string? sla,
                 string? sort,
+                Guid? viewId,
                 int? page,
                 int? pageSize,
                 ISender sender,
@@ -41,7 +42,7 @@ public static class TicketEndpoints
                     tags?.SelectMany(t => t.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)).ToList(),
                     q,
                     QueryValues.Enum<SlaStatus>(sla, "sla"));
-                return TypedResults.Ok(await sender.Send(new ListTicketsQuery(filter, sort, page ?? 1, pageSize ?? Paging.DefaultPageSize), ct));
+                return TypedResults.Ok(await sender.Send(new ListTicketsQuery(filter, sort, viewId, page ?? 1, pageSize ?? Paging.DefaultPageSize), ct));
             })
             .RequirePermission(Permissions.Tickets.ViewOwn)
             .WithName("ListTickets")
@@ -49,7 +50,8 @@ public static class TicketEndpoints
             .WithDescription(
                 "Filtros: status y priority (varios, separados por coma), assignee (any|me|none), teamId, tags (todos deben coincidir), " +
                 "q (asunto, descripción o número) y sla (onTrack|atRisk|breached|met|paused). Orden: number, createdAt, updatedAt, priority o status, " +
-                "con '-' para descendente (por defecto -updatedAt). Un cliente solo ve sus tickets y los filtros de agente se ignoran.")
+                "con '-' para descendente (por defecto -updatedAt). Con viewId se aplican los filtros y el orden de esa vista guardada. " +
+                "Un cliente solo ve sus tickets y los filtros de agente se ignoran.")
             .ProducesValidationProblem();
 
         tickets.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
