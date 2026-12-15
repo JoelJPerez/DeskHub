@@ -93,6 +93,29 @@ public static class TicketEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
+        tickets.MapPost("/{id:guid}/comments", async (Guid id, AddCommentRequest request, ISender sender, CancellationToken ct) =>
+            {
+                var comment = await sender.Send(new AddCommentCommand(id, request.Body, request.IsInternal), ct);
+                return TypedResults.Created($"/api/tickets/{id}", comment);
+            })
+            .RequirePermission(Permissions.Comments.Public)
+            .WithName("AddComment")
+            .WithSummary("Agrega una respuesta pública o una nota interna")
+            .WithDescription("isInternal exige el permiso comments.internal. La primera respuesta pública de un agente abre el ticket.")
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+
+        tickets.MapGet("/{id:guid}/activity", async (Guid id, ISender sender, CancellationToken ct) =>
+                TypedResults.Ok(await sender.Send(new GetTicketActivityQuery(id), ct)))
+            .RequirePermission(Permissions.Tickets.ViewAll)
+            .WithName("GetTicketActivity")
+            .WithSummary("Timeline de actividad del ticket")
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         return app;
     }
 }
+
+public sealed record AddCommentRequest(string Body, bool IsInternal = false);
