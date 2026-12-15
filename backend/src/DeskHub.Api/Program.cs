@@ -84,6 +84,7 @@ app.MapAuthEndpoints();
 app.MapUserEndpoints();
 app.MapTeamEndpoints();
 app.MapTicketEndpoints();
+app.MapAttachmentEndpoints();
 
 var dashboard = app.Services.GetRequiredService<HangfireDashboardOptions>();
 if (app.Configuration.GetValue("Hangfire:Enabled", defaultValue: true) && dashboard.IsConfigured)

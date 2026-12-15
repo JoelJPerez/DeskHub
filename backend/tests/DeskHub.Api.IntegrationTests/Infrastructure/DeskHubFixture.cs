@@ -100,6 +100,10 @@ public sealed class DeskHubFixture : IAsyncLifetime
         {
             await RecordingApi.DisposeAsync();
             await Factory.DisposeAsync();
+            if (Directory.Exists(Factory.AttachmentsPath))
+            {
+                Directory.Delete(Factory.AttachmentsPath, recursive: true);
+            }
         }
 
         await _sql.DisposeAsync();

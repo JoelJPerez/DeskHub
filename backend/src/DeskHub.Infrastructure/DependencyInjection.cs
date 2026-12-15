@@ -39,6 +39,16 @@ public static class DependencyInjection
         AddPersistence(services);
         AddMultiTenancy(services);
 
+        // Adjuntos: la ruta relativa se resuelve contra la raíz de la aplicación (ContentRoot).
+        services.AddSingleton(sp =>
+        {
+            var storage = configuration.GetSection(StorageOptions.Section).Get<StorageOptions>() ?? new StorageOptions();
+            var contentRoot = sp.GetService<Microsoft.Extensions.Hosting.IHostEnvironment>()?.ContentRootPath ?? AppContext.BaseDirectory;
+            storage.AttachmentsPath = Path.GetFullPath(Path.Combine(contentRoot, storage.AttachmentsPath));
+            return storage;
+        });
+        services.AddScoped<IFileStorage, Storage.LocalFileStorage>();
+
         services.AddSingleton<IPasswordHasher, IdentityPasswordHasher>();
         services.AddSingleton<ITokenService, JwtTokenService>();
 
