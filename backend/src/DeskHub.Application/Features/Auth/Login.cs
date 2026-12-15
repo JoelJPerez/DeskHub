@@ -21,9 +21,8 @@ public sealed class LoginValidator : AbstractValidator<LoginCommand>
 
 public sealed class LoginHandler(
     ITenantDbContext db,
-    ITenantContext tenantContext,
     IPasswordHasher passwordHasher,
-    ITokenService tokens,
+    SessionIssuer sessions,
     TimeProvider clock) : ICommandHandler<LoginCommand, AuthResult>
 {
     internal const string InvalidCredentials = "Correo o contraseña incorrectos.";
@@ -41,11 +40,6 @@ public sealed class LoginHandler(
 
         var now = clock.GetUtcNow();
         user.RecordLogin(now);
-
-        var refresh = tokens.CreateRefreshToken(now);
-        db.RefreshTokens.Add(RefreshToken.Issue(user.Id, refresh.Hash, familyId: Guid.NewGuid(), now, tokens.RefreshTokenLifetime));
-        await db.SaveChangesAsync(cancellationToken);
-
-        return new AuthResult(tokens.CreateAccessToken(user, tenantContext.Tenant), refresh, UserSummaryDto.From(user));
+        return await sessions.IssueAsync(user, now, cancellationToken);
     }
 }

@@ -1,5 +1,7 @@
+using DeskHub.Api.Authorization;
 using DeskHub.Api.Hosting;
 using DeskHub.Application.Features.Auth;
+using DeskHub.Domain.Users;
 using Mediator;
 
 namespace DeskHub.Api.Endpoints;
@@ -29,6 +31,21 @@ public static class AuthEndpoints
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized);
 
+        auth.MapPost("/register", async (RegisterCustomerCommand command, HttpContext http, ISender sender, CancellationToken ct) =>
+            {
+                var result = await sender.Send(command, ct);
+                var session = ToSession(http, result);
+                return TypedResults.Created("/api/me", session.Value);
+            })
+            .RequireRateLimiting(RateLimitingSetup.CustomerSignupPolicy)
+            .WithName("RegisterCustomer")
+            .WithSummary("Registra un cliente en el helpdesk e inicia su sesión")
+            .WithDescription("Solo si los ajustes del helpdesk permiten el registro de clientes.")
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
+
         auth.MapPost("/refresh", async (HttpContext http, ISender sender, CancellationToken ct) =>
             {
                 var result = await sender.Send(new RefreshSessionCommand(http.Request.Cookies[RefreshCookie]), ct);
@@ -54,6 +71,17 @@ public static class AuthEndpoints
             .WithSummary("Perfil y permisos del usuario autenticado")
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden);
+
+        app.MapPut("/api/me/availability", async (SetMyAvailabilityCommand command, ISender sender, CancellationToken ct) =>
+            {
+                await sender.Send(command, ct);
+                return TypedResults.NoContent();
+            })
+            .RequirePermission(Permissions.Tickets.ViewAll)
+            .WithTags("Autenticación")
+            .WithName("SetMyAvailability")
+            .WithSummary("Marca al agente como disponible o no para la asignación automática")
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
         return app;
     }

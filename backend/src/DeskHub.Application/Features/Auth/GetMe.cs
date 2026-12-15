@@ -14,9 +14,13 @@ public sealed record MeDto(
     string FullName,
     string Role,
     IReadOnlyList<string> Permissions,
+    bool? IsAvailable,
     MeTenantDto Tenant);
 
-/// <summary>Perfil del usuario autenticado, con sus permisos derivados del rol.</summary>
+/// <summary>
+/// Perfil del usuario autenticado, con sus permisos derivados del rol. <c>IsAvailable</c> es la
+/// disponibilidad para el round-robin; es null si el usuario no pertenece a ningún equipo.
+/// </summary>
 public sealed record GetMeQuery : IQuery<MeDto>;
 
 public sealed class GetMeHandler(ITenantDbContext db, ITenantContext tenantContext, ICurrentUser currentUser)
@@ -37,6 +41,41 @@ public sealed class GetMeHandler(ITenantDbContext db, ITenantContext tenantConte
             user.FullName,
             user.Role.ToString(),
             RolePermissions.For(user.Role),
+            await AvailabilityAsync(db, user.Id, cancellationToken),
             new MeTenantDto(tenant.Slug, tenant.Name, tenant.PlanCode));
+    }
+
+    /// <summary>La disponibilidad se guarda en cada membresía y siempre se cambia en todas a la vez.</summary>
+    internal static async Task<bool?> AvailabilityAsync(ITenantDbContext db, Guid userId, CancellationToken cancellationToken)
+    {
+        var memberships = await db.TeamMembers.AsNoTracking()
+            .Where(m => m.UserId == userId)
+            .Select(m => m.IsAvailable)
+            .ToListAsync(cancellationToken);
+
+        return memberships.Count == 0 ? null : memberships.TrueForAll(available => available);
+    }
+}
+
+/// <summary>El agente se marca disponible o no para recibir tickets por round-robin (en todos sus equipos).</summary>
+public sealed record SetMyAvailabilityCommand(bool IsAvailable) : ICommand;
+
+public sealed class SetMyAvailabilityHandler(ITenantDbContext db, ICurrentUser currentUser) : ICommandHandler<SetMyAvailabilityCommand>
+{
+    public async ValueTask<Unit> Handle(SetMyAvailabilityCommand command, CancellationToken cancellationToken)
+    {
+        var memberships = await db.TeamMembers.Where(m => m.UserId == currentUser.UserId).ToListAsync(cancellationToken);
+        if (memberships.Count == 0)
+        {
+            throw new DeskHub.Domain.Common.DomainException("No pertenece a ningún equipo: la disponibilidad solo aplica a la asignación automática de un equipo.");
+        }
+
+        foreach (var membership in memberships)
+        {
+            membership.SetAvailability(command.IsAvailable);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return Unit.Value;
     }
 }

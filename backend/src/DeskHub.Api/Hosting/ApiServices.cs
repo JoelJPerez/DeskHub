@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using DeskHub.Api.Authorization;
 using DeskHub.Api.ErrorHandling;
 using DeskHub.Application.Abstractions;
@@ -30,6 +31,10 @@ public static class ApiServices
             context.ProblemDetails.Extensions.TryAdd("traceId", context.HttpContext.TraceIdentifier);
         });
         services.AddExceptionHandler<GlobalExceptionHandler>();
+
+        // Los enums viajan como texto ("Open", "Urgent"), igual que se guardan en la base de datos.
+        services.ConfigureHttpJsonOptions(options =>
+            options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(namingPolicy: null, allowIntegerValues: false)));
 
         AddAuthentication(services);
         services.AddDeskHubRateLimiting(configuration);

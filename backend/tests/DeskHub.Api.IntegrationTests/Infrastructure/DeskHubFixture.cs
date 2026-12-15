@@ -18,6 +18,11 @@ namespace DeskHub.Api.IntegrationTests.Infrastructure;
 
 public sealed record TestTenant(string Slug, string OwnerEmail, string OwnerPassword);
 
+public sealed record TestUser(Guid Id, string Email, string Password, string Role)
+{
+    public const string DefaultPassword = "Usuario12345";
+}
+
 /// <summary>
 /// Un contenedor de SQL Server 2025 y una instancia de la API para todo el ensamblado de tests.
 /// Cada test crea sus propios tenants con slugs únicos, así que no hace falta limpiar entre tests.
@@ -137,6 +142,39 @@ public sealed class DeskHubFixture : IAsyncLifetime
         client.DefaultRequestHeaders.Authorization = new("Bearer", session!.AccessToken);
         return client;
     }
+
+    /// <summary>Inicia sesión con cualquier usuario del tenant.</summary>
+    public async Task<HttpClient> LoginAsync(string slug, string email, string password)
+    {
+        var client = ClientFor(slug);
+        var response = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest(email, password));
+        response.EnsureSuccessStatusCode();
+
+        var session = await response.Content.ReadFromJsonAsync<SessionResponse>();
+        client.DefaultRequestHeaders.Authorization = new("Bearer", session!.AccessToken);
+        return client;
+    }
+
+    /// <summary>Crea un usuario con el Owner del tenant y devuelve sus credenciales.</summary>
+    public async Task<TestUser> CreateUserAsync(TestTenant tenant, string role, string? name = null)
+    {
+        using var owner = await LoginAsync(tenant);
+        var email = $"{role.ToLowerInvariant()}-{Guid.NewGuid():N}"[..20] + $"@{tenant.Slug}.test";
+        var response = await owner.PostAsJsonAsync("/api/users", new
+        {
+            email,
+            fullName = name ?? $"{role} de prueba",
+            role,
+            password = TestUser.DefaultPassword,
+        });
+        response.EnsureSuccessStatusCode();
+
+        var user = await response.Content.ReadFromJsonAsync<DeskHub.Application.Features.Users.UserDto>();
+        return new TestUser(user!.Id, email, TestUser.DefaultPassword, role);
+    }
+
+    /// <summary>Cliente con la sesión del usuario indicado.</summary>
+    public Task<HttpClient> LoginAsync(TestTenant tenant, TestUser user) => LoginAsync(tenant.Slug, user.Email, user.Password);
 
     /// <summary>Conexión directa con el usuario de base de datos de un tenant (para probar el aislamiento en el motor).</summary>
     public async Task<SqlConnection> OpenTenantConnectionAsync(string slug)
