@@ -119,6 +119,20 @@ public sealed class DeskHubFixture : IAsyncLifetime
 
     public static string UniqueSlug(string prefix = "t") => $"{prefix}{Guid.NewGuid():N}"[..20];
 
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<Task<object>>> _shared = new();
+
+    /// <summary>
+    /// Escenario compartido por clave y creado una sola vez por corrida (por ejemplo, para todas las filas de
+    /// una Theory). xUnit no garantiza que un fixture de clase pueda depender de este, por eso se cachea aquí.
+    /// </summary>
+    public async Task<T> SharedScenarioAsync<T>(string key, Func<Task<T>> create)
+        where T : class
+    {
+        ArgumentNullException.ThrowIfNull(create);
+        var lazy = _shared.GetOrAdd(key, _ => new Lazy<Task<object>>(async () => await create()));
+        return (T)await lazy.Value;
+    }
+
     /// <summary>Registra un tenant y espera a que quede activo (el aprovisionamiento corre en línea en los tests).</summary>
     public async Task<TestTenant> CreateTenantAsync(string? slug = null, string plan = "pro", string? ownerEmail = null)
     {
